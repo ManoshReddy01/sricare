@@ -1,0 +1,9 @@
+node_modules/
+dist/
+target/
+__pycache__/
+*.pyc
+.env
+.vercel/
+*.zip
+zij3CT0W

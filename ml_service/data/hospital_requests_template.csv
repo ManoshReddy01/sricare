@@ -1,0 +1,4 @@
+request_date,blood_group,component,units_needed,city,urgency,status,hospital_code,latitude,longitude
+2026-09-01,O+,PRBC,4,Hyderabad,Urgent,Fulfilled,HOSP-01,17.4399,78.4983
+2026-09-01,A+,Whole Blood,2,Hyderabad,Normal,Fulfilled,HOSP-01,17.4399,78.4983
+2026-09-02,B+,Platelets,3,Hyderabad,Emergency,Fulfilled,BB-01,17.4126,78.4483

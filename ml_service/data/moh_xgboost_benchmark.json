@@ -1,0 +1,177 @@
+{
+  "dataset": "Ministry of Health Malaysia \u2014 Daily Blood Donations by Blood Group (data.gov.my / BBISv2)",
+  "sourceUrl": "https://storage.data.gov.my/healthcare/blood_donations.csv",
+  "license": "CC BY 4.0",
+  "totalRows": 38305,
+  "fullDateRange": "2006-01-01 to 2026-12-22",
+  "targetType": "DAILY_BLOOD_DONATIONS_SUPPLY (not hospital transfusion requests)",
+  "model": "XGBRegressor (chronological holdout, zero leakage)",
+  "holdoutDays": 90,
+  "metricsByBloodGroup": {
+    "ALL": {
+      "trainDays": 1708,
+      "holdoutDays": 90,
+      "trainRange": "2022-01-20 to 2026-09-23",
+      "holdoutRange": "2026-09-24 to 2026-12-22",
+      "avgActualDaily": 1616.69,
+      "mae": 150.5,
+      "rmse": 199.9,
+      "mapePct": 10.1,
+      "r2": 0.8727,
+      "topFeatures": [
+        {
+          "feature": "is_weekend",
+          "importancePct": 58.76
+        },
+        {
+          "feature": "day_of_week",
+          "importancePct": 25.78
+        },
+        {
+          "feature": "lag_7",
+          "importancePct": 3.57
+        },
+        {
+          "feature": "lag_1",
+          "importancePct": 3.27
+        },
+        {
+          "feature": "lag_28",
+          "importancePct": 1.7
+        }
+      ]
+    },
+    "O": {
+      "trainDays": 1708,
+      "holdoutDays": 90,
+      "trainRange": "2022-01-20 to 2026-09-23",
+      "holdoutRange": "2026-09-24 to 2026-12-22",
+      "avgActualDaily": 687.37,
+      "mae": 68.33,
+      "rmse": 88.27,
+      "mapePct": 10.99,
+      "r2": 0.8741,
+      "topFeatures": [
+        {
+          "feature": "is_weekend",
+          "importancePct": 52.04
+        },
+        {
+          "feature": "day_of_week",
+          "importancePct": 31.17
+        },
+        {
+          "feature": "lag_7",
+          "importancePct": 3.46
+        },
+        {
+          "feature": "lag_1",
+          "importancePct": 3.27
+        },
+        {
+          "feature": "lag_28",
+          "importancePct": 2.09
+        }
+      ]
+    },
+    "A": {
+      "trainDays": 1708,
+      "holdoutDays": 90,
+      "trainRange": "2022-01-20 to 2026-09-23",
+      "holdoutRange": "2026-09-24 to 2026-12-22",
+      "avgActualDaily": 399.18,
+      "mae": 37.1,
+      "rmse": 48.18,
+      "mapePct": 10.21,
+      "r2": 0.8873,
+      "topFeatures": [
+        {
+          "feature": "is_weekend",
+          "importancePct": 54.32
+        },
+        {
+          "feature": "day_of_week",
+          "importancePct": 29.24
+        },
+        {
+          "feature": "lag_7",
+          "importancePct": 4.19
+        },
+        {
+          "feature": "lag_1",
+          "importancePct": 3.29
+        },
+        {
+          "feature": "rolling_7",
+          "importancePct": 1.36
+        }
+      ]
+    },
+    "B": {
+      "trainDays": 1708,
+      "holdoutDays": 90,
+      "trainRange": "2022-01-20 to 2026-09-23",
+      "holdoutRange": "2026-09-24 to 2026-12-22",
+      "avgActualDaily": 435.69,
+      "mae": 43.03,
+      "rmse": 54.76,
+      "mapePct": 10.74,
+      "r2": 0.8515,
+      "topFeatures": [
+        {
+          "feature": "is_weekend",
+          "importancePct": 54.49
+        },
+        {
+          "feature": "day_of_week",
+          "importancePct": 27.57
+        },
+        {
+          "feature": "lag_7",
+          "importancePct": 4.26
+        },
+        {
+          "feature": "lag_1",
+          "importancePct": 4.15
+        },
+        {
+          "feature": "rolling_7",
+          "importancePct": 1.59
+        }
+      ]
+    },
+    "AB": {
+      "trainDays": 1708,
+      "holdoutDays": 90,
+      "trainRange": "2022-01-20 to 2026-09-23",
+      "holdoutRange": "2026-09-24 to 2026-12-22",
+      "avgActualDaily": 94.33,
+      "mae": 11.62,
+      "rmse": 14.74,
+      "mapePct": 13.81,
+      "r2": 0.7705,
+      "topFeatures": [
+        {
+          "feature": "is_weekend",
+          "importancePct": 53.13
+        },
+        {
+          "feature": "day_of_week",
+          "importancePct": 25.47
+        },
+        {
+          "feature": "lag_1",
+          "importancePct": 4.81
+        },
+        {
+          "feature": "lag_7",
+          "importancePct": 3.42
+        },
+        {
+          "feature": "rolling_7",
+          "importancePct": 2.55
+        }
+      ]
+    }
+  }
+}

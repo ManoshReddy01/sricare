@@ -1,0 +1,80 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: sricare-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: sricare
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-sricare_root_pwd}
+    ports:
+      - "${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/01_sample_data.sql:/docker-entrypoint-initdb.d/01_sample_data.sql:ro
+      - ./database/02_schema_additions.sql:/docker-entrypoint-initdb.d/02_schema_additions.sql:ro
+      - ./database/03_new_features.sql:/docker-entrypoint-initdb.d/03_new_features.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  ml-service:
+    build:
+      context: ./ml_service
+    container_name: sricare-ml
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SRICARE_DB_HOST: mysql
+      SRICARE_DB_PORT: "3306"
+      SRICARE_DB_NAME: sricare
+      SRICARE_DB_USER: root
+      SRICARE_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-sricare_root_pwd}
+      SRICARE_AI_API_KEY: ${SRICARE_AI_API_KEY:-}
+    ports:
+      - "8001:8001"
+
+  backend:
+    build:
+      context: ./backend
+    container_name: sricare-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ml-service:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/sricare?allowPublicKeyRetrieval=true&useSSL=false
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-sricare_root_pwd}
+      ML_SERVICE_URL: http://ml-service:8001
+    ports:
+      - "1027:1027"
+
+  frontend:
+    build:
+      context: ./sricare-frontend
+      args:
+        VITE_API_BASE: ""
+    container_name: sricare-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: sricare-tunnel
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    command: tunnel --no-autoupdate --url http://frontend:80
+
+volumes:
+  mysql_data:

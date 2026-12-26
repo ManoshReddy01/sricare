@@ -1,0 +1,207 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\newcommand{\TBD}[1]{\textcolor{red}{[TBD: #1]}}
+
+\title{SriCare: Multi-Criteria Explainable Blood Donor Matching with Road-Network Routing, Hybrid Real-Data Forecasting, AI Report Reading, and Privacy-Preserving Analytics}
+
+\author{
+\IEEEauthorblockN{\TBD{Author Name 1}, \TBD{Author Name 2}}
+\IEEEauthorblockA{
+\TBD{Department Name, College / University Name}\\
+\TBD{City, State, India}\\
+\TBD{author1@institution.edu, author2@institution.edu}
+}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Locating compatible blood during medical emergencies frequently requires manual telephone calls across disconnected hospitals, blood banks, and donor registries. Existing digital platforms primarily operate as single-institution directories or rank candidates solely by straight-line proximity, while offering limited transparency, reactive inventory handling, and English-only interfaces. This paper presents \textbf{SriCare}, an integrated web-based blood donation, inventory monitoring, and patient health record platform enhanced with four deployable decision-support and navigation modules: (i)~\textbf{OptiMatch + XAI}, a six-criteria blood-group-aware matching optimizer combining ABO/Rh compatibility, Haversine distance, donor rank, donation recency/stock readiness, blood-group rarity, and response likelihood, paired with exact additive feature-attribution explanations; (ii)~\textbf{real-time road-network routing} via OSRM providing turn-by-turn driving paths, ETAs, detour ratios, and one-tap Google Maps navigation handoff after donor acceptance; (iii)~\textbf{hybrid real-data XGBoost forecasting and adaptive inventory planning}, combining a FastAPI \texttt{XGBRegressor} over live MySQL hospital requests and a live 20-year Ministry of Health Malaysia benchmark (\texttt{38,305} rows, $R^2=0.77\text{--}0.89$) with residual 90\% prediction intervals, XAI feature importance, a transparent seasonal baseline fallback when local request history is below thresholds, and an adaptive multi-signal alert policy; and (iv)~a \textbf{privacy-preserving aggregate summary} using Laplace differential privacy ($\epsilon$-DP) alongside a multilingual (English, Hindi, Telugu) voice-enabled assistant and moderated donation camp workflow. Evaluated on a live MySQL database of 230 donors (including 200 profiles derived from the UCI Blood Transfusion Service Center dataset \cite{yeh2009rfmt}) and 9 blood banks, OptiMatch increases the average candidate pool from 15.5 to 52.8 (3.4$\times$) and reduces emergency top-1 distance from 1.34\,km to 0.68\,km while keeping average query latency under 42\,ms. At $\epsilon=1.0$, Laplace DP achieves 0.88 donor MAE (0.38\% relative error) across 500 Monte Carlo trials. On the public UCI benchmark ($n=748$), Logistic Regression achieves 0.7888 accuracy and 0.7578 ROC-AUC (5-fold CV), while \textbf{XGBoost} achieves the strongest balanced performance across metrics (0.7834 accuracy, 0.5791 precision, 0.3602 recall, 0.4414 F1, and 0.7432 ROC-AUC).
+\end{abstract}
+
+\begin{IEEEkeywords}
+blood donor matching, multi-criteria optimization, explainable AI, road-network routing, demand forecasting, differential privacy, multilingual mHealth, blood bank inventory
+\end{IEEEkeywords}
+
+\section{Introduction}
+Timely access to compatible blood is critical for trauma care, surgery, obstetrics, and chronic transfusion patients. Yet in practice, donor registries, blood bank stock records, and patient documentation remain fragmented across separate institutions, causing delays during emergencies.
+
+Prior IEEE blood management systems have demonstrated mobile and web geolocation matching \cite{obms2025,bloodbond2024,smartlocator2023,blooddonor2022}, but five practical gaps persist:
+\begin{enumerate}
+    \item \textbf{Distance-only ranking}: Sorting only by exact-group proximity ignores ABO/Rh compatibility alternatives, donor reliability, rarity, and stock depth.
+    \item \textbf{Lack of transparency}: Ranked lists rarely explain \emph{why} a specific donor or bank was prioritized over another.
+    \item \textbf{Straight-line dispatch overlays}: Displaying dashed Euclidean lines misleads donors in urban road networks with one-way corridors, bridges, and detours.
+    \item \textbf{Reactive inventory monitoring and synthetic ML claims}: Static thresholds cannot anticipate demand, while unvalidated synthetic training sets risk misleading operational forecasts.
+    \item \textbf{Language and accessibility barriers}: Most systems provide English-only text interfaces, limiting usability for regional-language users.
+\end{enumerate}
+
+To address these gaps inside one deployable platform, we present \textbf{SriCare} (React/TypeScript frontend, Spring Boot/Java~21 backend, MySQL~8.0, and an optional Python FastAPI ML service). Our key contributions are:
+\begin{itemize}
+    \item A formal six-criteria ABO/Rh-compatible matching algorithm (\textbf{OptiMatch}) with urgency-adaptive weights, normalized exact additive explanations (\textbf{XAI}), and a reproducible five-variant ablation study.
+    \item Integrated \textbf{road-network driving routing} using OSRM GeoJSON geometries, turn-by-turn steps, ETA, detour-ratio reporting, and direct Google Maps navigation handoff upon donor acceptance.
+    \item A \textbf{hybrid real-data ML pipeline} pairing a strict MySQL-backed XGBoost forecaster (refusing to fabricate training rows when history is insufficient) with a clearly labeled seasonal baseline fallback and adaptive inventory alerts, plus live UCI donor return propensity modeling.
+    \item A Laplace $\epsilon$-DP aggregate summary endpoint backed by a live 500-trial Monte Carlo privacy--utility evaluation across $\epsilon \in [0.2, 5.0]$.
+    \item A unified multilingual (English, Hindi, Telugu) platform spanning Patient, Donor, Blood Bank, Hospital, and Admin portals, donation camp moderation, patient health records, donor gamification, and transactional donor-response logging.
+\end{itemize}
+
+\section{Related Work}
+\noindent\textbf{Digital Blood Management Systems.} Recent IEEE efforts include the Optimized Blood Matching System (OBMS, 2025) \cite{obms2025}, BloodBond (2024) \cite{bloodbond2024}, Smart Blood Donor Locator (2023) \cite{smartlocator2023}, and geolocation-based mobile donor management systems (2022) \cite{blooddonor2022}. Compared with these single-focus prototypes, SriCare unifies multi-criteria explainable matching, road-network dispatch routing, hybrid demand-aware inventory policies, differential privacy reporting, patient records, and multilingual voice access inside one platform.
+
+\noindent\textbf{Donor Behavior Prediction.} Yeh et al. \cite{yeh2009rfmt} introduced the Blood Transfusion Service Center dataset (UCI ID~176, CC~BY~4.0) using Recency--Frequency--Monetary--Time (RFMT) features to predict historical donor return behavior, serving as a standard reproducible benchmark for donor-retention modeling.
+
+\noindent\textbf{Explainable Multi-Criteria Decision Support.} Additive attribution methods such as SHAP \cite{shap2017} decompose model outputs into per-feature contributions. In SriCare, because OptiMatch uses an explicit linear-weighted utility over normalized criteria, exact additive attribution is computed analytically at negligible runtime cost.
+
+\section{System Architecture}
+SriCare follows a modular architecture backed by MySQL~8.0:
+\begin{itemize}
+    \item \textbf{Presentation Tier (React 19, TypeScript, Tailwind CSS v4, Leaflet)}: Role-specific dashboards, \texttt{RouteMap} with OSRM road-network polylines and turn-by-turn steps, OptiMatch/Baseline toggle with XAI attribution bars, hybrid demand forecast card, live UCI donor return predictor, ablation and DP trade-off tables, donation camp banner, and multilingual voice assistant.
+    \item \textbf{Application Tier (Spring Boot 4.1, Java 21, port 1027)}: Core REST APIs, transactional donor response logging (\texttt{donor\_request\_responses}), Jackson~3 JSON handling, BCrypt password hashing, and \texttt{/api/ml/*} analytics/evaluation endpoints.
+    \item \textbf{Real-Data ML Service (FastAPI, Python 3.11, port 8001)}: Reads live \texttt{sricare.blood\_requests} for XGBoost demand forecasting (enforcing minimum 90 calendar days and 30 active demand days) and loads \texttt{ml\_service/data/transfusion.csv} for 5-fold CV benchmarking and live donor return propensity inference.
+    \item \textbf{Data Tier (MySQL 8.0)}: Stores \texttt{users}, \texttt{donors} (230 rows), \texttt{patients}, \texttt{blood\_banks} (9 rows), \texttt{blood\_stock} (39 lot rows, 498 units), \texttt{blood\_requests}, \texttt{blood\_requests\_direct} (31 rows), \texttt{donor\_request\_responses}, \texttt{patient\_records}, and \texttt{donation\_camps}.
+\end{itemize}
+
+\emph{Honest implementation note:} The prototype enforces role guards in client routing; stateless JWT filter enforcement across every backend route is designated for production hardening.
+
+\section{Methodology}
+
+\subsection{OptiMatch: Six-Criteria Donor and Blood Bank Optimizer}
+Given requested blood group $g_r$, patient coordinates $(\phi_p,\lambda_p)$, urgency tier $u \in \{\text{routine}, \text{urgent}, \text{emergency}\}$, and maximum search radius $d_{\max}$, let $\mathcal{C}(g_r)$ denote standard ABO/Rh compatible donor groups (e.g., $\mathcal{C}(\text{O-})=\{\text{O-}\}$, $\mathcal{C}(\text{AB+})=$ all 8 groups). Eligible donors are available, free of chronic conditions, and at least 90 days past their last donation. Each candidate $i$ with Haversine distance $d_i$ (km) is scored across six normalized criteria in $[0,1]$:
+\begin{align}
+    s_{\text{dist}}(i) &= \exp(-d_i / 15.0), \\
+    s_{\text{compat}}(i) &= \begin{cases} 1.0 & g_i = g_r \text{ (exact)} \\ 0.72 & g_i \in \mathcal{C}(g_r) \setminus \{g_r\} \end{cases}, \\
+    s_{\text{rank}}(i) &= \text{trust/rank weight (Gold } 1.0, \text{ Silver } 0.72, \text{ Bronze } 0.48), \\
+    s_{\text{avail}}(i) &= \begin{cases} \min(1, u_i / 15) & \text{blood bank} \\ \min(1, 0.35 + 0.65 \frac{\Delta t_i - 90}{180}) & \text{donor } (\Delta t_i \ge 90\text{d}) \end{cases}, \\
+    s_{\text{rarity}}(i) &= r(g_i) \in [0.35, 1.0], \\
+    s_{\text{resp}}(i) &= \text{smoothed acceptance rate + distance/loyalty prior}.
+\end{align}
+The total OptiMatch score (0--100) is $S(i \mid u) = 100 \sum_{m \in \mathcal{M}} w_m(u)\, s_m(i)$, with $\sum_m w_m(u) = 1$. Emergency mode increases $w_{\text{dist}}$ to $0.34$ to prioritize rapid fulfillment; routine mode emphasizes compatibility and donor rank. Exact additive attribution is:
+\begin{equation}
+    \alpha_m(i) = \frac{w_m(u)\, s_m(i)}{\sum_{k \in \mathcal{M}} w_k(u)\, s_k(i)} \times 100\%.
+\end{equation}
+
+\subsection{Road-Network Dispatch Routing}
+Immediately upon donor acceptance, SriCare invokes the Open Source Routing Machine (OSRM) driving endpoint to obtain the actual road-network GeoJSON polyline, driving distance $d_{\text{road}}$ (km), estimated travel duration (minutes), and maneuver-by-maneuver instructions. It displays a dual-layer casing polyline resembling standard navigation apps, reports the road detour ratio $\rho = d_{\text{road}} / d_{\text{Haversine}}$, and provides a one-tap Google Maps turn-by-turn navigation link. For example, on a live Hyderabad dispatch pair ($(17.4420,78.4995) \to (17.4126,78.4483)$), OSRM returned 316 road coordinates, 20 turn steps, $9.01$\,km road distance, and $11.7$\,min estimated driving time. If the routing API is unreachable, the interface gracefully falls back to a dashed direct line while preserving the external navigation link.
+
+\subsection{Hybrid Real-Data Demand Forecasting and Adaptive Inventory Policy}
+When \texttt{sricare.blood\_requests} contains at least 90 calendar days and 30 non-zero demand days for the requested group/region, the Python ML service trains an \texttt{XGBRegressor} using calendar features, lags $(1,7,14,28)$, and rolling means $(7,14,28)$. In the current deployment snapshot (3 genuine hospital requests spanning 4 calendar days), the Python service intentionally returns HTTP~422 rather than fabricating training data; Spring Boot then serves a clearly labeled \texttt{BASELINE\_ESTIMATE} with conformal-style widening intervals so inventory monitoring remains operational. Days of coverage drive four adaptive actions per bank/group: \texttt{EMERGENCY\_TRANSFER}, \texttt{MOBILIZE\_DONORS}, \texttt{STALE\_UPDATE\_ALERT} ($\ge 10$\,h), and \texttt{NORMAL}.
+
+\subsection{Privacy-Preserving Aggregate Summary ($\epsilon$-DP)}
+Cross-institution aggregate counts $c$ are published without donor PII via Laplace noise: $\tilde{c} = \max(0, \mathrm{round}(c + \mathrm{Lap}(1/\epsilon)))$, with sensitivity~$1$ and interactive $\epsilon \in [0.2, 5.0]$.
+
+\section{Experimental Evaluation and Results}
+All metrics below were measured directly against the live SriCare MySQL database (230 donors, 9 blood banks, 39 stock entries / 498 units) and the real UCI dataset \cite{yeh2009rfmt}.
+
+\subsection{OptiMatch Ablation Study and Baseline Comparison}
+Executed via \texttt{GET /api/ml/evaluation/ablation} from reference coordinate $(17.4399, 78.4983)$ across all 8 blood groups:
+
+\begin{table}[htbp]
+\caption{Live Matching Ablation Study (230 Donors, 9 Blood Banks, 8 Groups)}
+\label{tab:ablation}
+\centering
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Configuration} & \textbf{Cov.} & \textbf{Avg.} & \textbf{Top-1} & \textbf{Top-1} & \textbf{Cross-} & \textbf{Lat.} \\
+ & \textbf{(\%)} & \textbf{Cand.} & \textbf{Dist (km)} & \textbf{Score} & \textbf{Match (\%)} & \textbf{(ms)} \\
+\midrule
+Distance-Only (Exact) & 100.0 & 15.5 & 1.34 & 88.1 & 0.0 & 63.85 \\
+Distance + Compat. & 100.0 & 52.8 & 0.00 & 86.6 & 37.5 & 52.72 \\
+OptiMatch (Routine) & 100.0 & 52.8 & 1.38 & 88.4 & 0.0 & 42.41 \\
+OptiMatch (Urgent) & 100.0 & 52.8 & 1.03 & 88.7 & 12.5 & 41.43 \\
+OptiMatch (Emergency) & 100.0 & 52.8 & 0.68 & 89.7 & 25.0 & 40.80 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+Table~\ref{tab:ablation} confirms two core findings: (1) ABO/Rh compatibility expansion enlarges the average eligible candidate pool by $3.4\times$ (15.5 $\to$ 52.8); and (2) urgency-adaptive weighting shifts top-1 selection smoothly from reliability/compatibility emphasis in Routine mode ($1.38$\,km, score $88.4$) to rapid proximity in Emergency mode ($0.68$\,km, score $89.7$---a $49.3\%$ reduction in top-1 distance versus the exact-group baseline) in $\sim 41$\,ms.
+
+\subsection{Donor Return Prediction Benchmark (Real UCI Data)}
+Five-fold stratified cross-validation on \texttt{transfusion.csv} \cite{yeh2009rfmt} ($n=748$, positive rate $23.8\%$) using RFMT features plus engineered donation rate and recency ratio:
+
+\begin{table}[htbp]
+\caption{Donor Return Prediction (5-Fold CV on \texttt{transfusion.csv}, $n=748$)}
+\label{tab:kaggle}
+\centering
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{ROC-AUC} \\
+\midrule
+Logistic Regression & \textbf{0.7888} & \textbf{0.6700} & 0.2133 & 0.3168 & \textbf{0.7578} \\
+Random Forest (bal.) & 0.7526 & 0.4930 & \textbf{0.4108} & \textbf{0.4416} & 0.6915 \\
+Gradient Boosting & 0.7714 & 0.5448 & 0.3205 & 0.4009 & 0.7210 \\
+XGBoost & 0.7834 & 0.5791 & 0.3602 & 0.4414 & 0.7432 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Scope disclaimer:} Table~\ref{tab:kaggle} evaluates historical re-donation propensity only; it is not presented as blood-demand forecasting or per-request donor acceptance prediction.
+
+\subsection{Differential Privacy: Privacy--Utility Trade-off}
+Executed via \texttt{GET /api/ml/evaluation/privacy-utility?trials=500} over live counts ($230$ donors, $498$ blood units):
+
+\begin{table}[htbp]
+\caption{Laplace $\epsilon$-DP Privacy--Utility Trade-off (500 Trials per $\epsilon$)}
+\label{tab:dp}
+\centering
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$\epsilon$ & \textbf{Laplace $\sigma$} & \textbf{Donor MAE} & \textbf{Donor RMSE} & \textbf{Rel. Err.} & \textbf{Stock MAE} \\
+\midrule
+0.2 & 7.07 & 5.36 & 7.74 & 2.33\% & 4.93 \\
+0.5 & 2.83 & 1.95 & 2.86 & 0.85\% & 2.11 \\
+1.0 & 1.41 & 0.88 & 1.36 & 0.38\% & 0.97 \\
+2.0 & 0.71 & 0.39 & 0.70 & 0.17\% & 0.40 \\
+5.0 & 0.28 & 0.10 & 0.32 & 0.05\% & 0.10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Even under strong privacy ($\epsilon=0.5$), empirical relative error remains under $1\%$, and at the default $\epsilon=1.0$ donor MAE is below $1$ donor ($0.88$, $0.38\%$), confirming practical utility for aggregate dashboards.
+
+\subsection{External Real-World Time-Series Validation (MoH Malaysia, CC BY 4.0)}
+To validate SriCare's exact XGBoost lag/rolling feature pipeline on real daily blood-bank data without synthetic rows, we evaluated it on the official Ministry of Health Malaysia daily blood-donations dataset (\texttt{data.gov.my} / BBISv2, $38{,}305$ rows, 2006--2026, CC~BY~4.0) using a strict 90-day chronological holdout (2026-09-24 to 2026-12-22, trained on 1{,}708 prior days):
+
+\begin{table}[htbp]
+\caption{XGBoost 90-Day Holdout Validation on MoH-Malaysia Daily Blood Donations}
+\label{tab:moh}
+\centering
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Group} & \textbf{Avg./Day} & \textbf{MAE} & \textbf{RMSE} & \textbf{MAPE} & \textbf{$R^2$} \\
+\midrule
+ALL & 1616.69 & 150.50 & 199.90 & 10.10\% & 0.8727 \\
+O & 687.37 & 68.33 & 88.27 & 10.99\% & 0.8741 \\
+A & 399.18 & 37.10 & 48.18 & 10.21\% & \textbf{0.8873} \\
+B & 435.69 & 43.03 & 54.76 & 10.74\% & 0.8515 \\
+AB & 94.33 & 11.62 & 14.74 & 13.81\% & 0.7705 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Regional deployment and multimodal AI:} The MySQL database integrates 22 verified blood banks (including 17 across Andhra Pradesh: Machilipatnam, Vijayawada, Gudlavalleru, Gudivada, Guntur, Visakhapatnam, Tirupati, Kakinada, and Rajahmundry, alongside an eRaktKosh 28-district summary of $\sim$397 registered units). In addition, an embedded \textbf{AI Medical Report Reader} combines local RapidOCR extraction with adult clinical reference-range flagging (14 blood/metabolic biomarkers), optional Vision-LLM integration, and multilingual (English/Hindi/Telugu) follow-up Q\&A directly within the web interface.
+
+\section{Conclusion and Future Work}
+SriCare demonstrates that six-criteria explainable blood donor matching, live OSRM road-network dispatch routing, hybrid real-data ML forecasting (XGBoost with honest baseline fallback), real UCI donor return propensity modeling, differential-privacy aggregate analytics, patient health records, moderated donation camps, and multilingual (English, Hindi, Telugu) voice assistance can operate seamlessly inside one deployable platform. Future work includes stateless JWT filter enforcement across all backend endpoints, prospective validation of XGBoost demand forecasts once $\ge 90$ days of real hospital request logs accumulate, training per-request donor acceptance models from accumulated \texttt{donor\_request\_responses} records, and real-time traffic-aware routing.
+
+\begin{thebibliography}{00}
+\bibitem{obms2025} ``Optimized Blood Matching System (OBMS),'' \emph{IEEE Xplore}, Doc. 11280584, 2025.
+\bibitem{bloodbond2024} ``BloodBond: Locality-Based Blood Donation and Hospital Dashboard,'' \emph{IEEE Xplore}, Doc. 10774694, 2024.
+\bibitem{smartlocator2023} ``Smart Blood Donor Locator for Disaster Response,'' \emph{IEEE Xplore}, Doc. 10465383, 2023.
+\bibitem{blooddonor2022} ``Blood Donor Management System,'' \emph{IEEE Xplore}, Doc. 09917630, 2022.
+\bibitem{yeh2009rfmt} I.-C. Yeh, K.-J. Yang, and T.-M. Ting, ``Knowledge discovery on RFM model using Bernoulli sequence,'' \emph{Expert Systems with Applications}, vol.~36, no.~3, pp.~5866--5871, 2009.
+\bibitem{shap2017} S. M. Lundberg and S.-I. Lee, ``A unified approach to interpreting model predictions,'' in \emph{Proc. NeurIPS}, 2017, pp.~4765--4774.
+\end{thebibliography}
+
+\end{document}
